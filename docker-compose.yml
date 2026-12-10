@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    container_name: drs_tim10_postgres
+    environment:
+      POSTGRES_DB: drs_tim10
+      POSTGRES_USER: drs_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Dodaj POSTGRES_PASSWORD u .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drs_user -d drs_tim10"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4.12-alpine
+    container_name: drs_tim10_redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:
