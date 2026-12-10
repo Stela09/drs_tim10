@@ -1,6 +1,11 @@
-from flask import Blueprint, jsonify, request
+import time
+from datetime import date
+
+import redis
+from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
+    get_jwt,
     get_jwt_identity,
     jwt_required,
 )
@@ -8,7 +13,6 @@ from sqlalchemy.exc import IntegrityError
 
 from auth.password_utils import hash_password, verify_password
 from models import User, db
-from datetime import date
 
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -100,16 +104,48 @@ def login():
         return jsonify({"error": "Unesi email i lozinku."}), 400
 
     email = email.strip().lower()
+    if not email:
+        return jsonify({"error": "Unesi email i lozinku."}), 400
+
+    redis_client = current_app.extensions["redis_client"]
+    failure_key = f"auth:login-failures:{email}"
+    lock_key = f"auth:login-lock:{email}"
+
+    try:
+        if redis_client.exists(lock_key):
+            retry_after = max(redis_client.ttl(lock_key), 1)
+            return (
+                jsonify({"error": "Prijava je privremeno blokirana."}),
+                429,
+                {"Retry-After": str(retry_after)},
+            )
+    except redis.exceptions.RedisError:
+        return jsonify({"error": "Provera prijave trenutno nije dostupna."}), 503
 
     user = db.session.scalars(
         db.select(User).filter_by(email=email)
     ).first()
 
     if not user or not verify_password(password, user.password_hash):
+        try:
+            attempts = redis_client.incr(failure_key)
+            redis_client.expire(failure_key, 900)
+
+            if attempts >= 3:
+                redis_client.set(lock_key, "1", ex=900)
+                redis_client.delete(failure_key)
+                return jsonify({"error": "Prijava je blokirana na 15 minuta."}), 429
+        except redis.exceptions.RedisError:
+            return jsonify({"error": "Provera prijave trenutno nije dostupna."}), 503
+
         return jsonify({"error": "Email ili lozinka nisu ispravni."}), 401
 
-    access_token = create_access_token(identity=str(user.id))
+    try:
+        redis_client.delete(failure_key)
+    except redis.exceptions.RedisError:
+        return jsonify({"error": "Prijava trenutno nije dostupna."}), 503
 
+    access_token = create_access_token(identity=str(user.id))
     return jsonify({"access_token": access_token}), 200
 
 
@@ -123,3 +159,26 @@ def me():
         return jsonify({"error": "Korisnik nije pronađen."}), 404
 
     return jsonify({"id": user.id, "email": user.email}), 200
+
+
+@auth_bp.post("/logout")
+@jwt_required()
+def logout():
+    claims = get_jwt()
+    token_ttl = int(claims["exp"] - time.time())
+
+    if token_ttl <= 0:
+        return jsonify({"message": "Token je već istekao."}), 200
+
+    redis_client = current_app.extensions["redis_client"]
+
+    try:
+        redis_client.set(
+            f"jwt:revoked:{claims['jti']}",
+            "1",
+            ex=token_ttl,
+        )
+    except redis.exceptions.RedisError:
+        return jsonify({"error": "Odjava trenutno nije dostupna."}), 503
+
+    return jsonify({"message": "Uspešna odjava."}), 200

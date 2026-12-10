@@ -1,7 +1,8 @@
 import os
 
+import redis
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, current_app
 from flask_jwt_extended import JWTManager
 from flask_migrate import Migrate
 
@@ -11,6 +12,20 @@ from auth.routes import auth_bp
 
 load_dotenv()
 
+jwt = JWTManager()
+
+
+@jwt.token_in_blocklist_loader
+def token_is_revoked(jwt_header, jwt_payload):
+    redis_client = current_app.extensions["redis_client"]
+
+    try:
+        key = f"jwt:revoked:{jwt_payload['jti']}"
+        return redis_client.exists(key) > 0
+    except redis.exceptions.RedisError:
+        # Ako Redis ne radi, ne prihvatamo token kao važeći.
+        return True
+
 
 def create_app():
     app = Flask(__name__)
@@ -19,18 +34,24 @@ def create_app():
     if not database_url:
         raise RuntimeError("DATABASE_URL nije podešen u .env fajlu.")
 
-    app.config["SQLALCHEMY_DATABASE_URI"] = database_url
-    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-
     jwt_secret_key = os.getenv("JWT_SECRET_KEY")
     if not jwt_secret_key:
         raise RuntimeError("JWT_SECRET_KEY nije podešen u .env fajlu.")
 
+    redis_url = os.getenv("REDIS_URL")
+    if not redis_url:
+        raise RuntimeError("REDIS_URL nije podešen u .env fajlu.")
+
+    app.config["SQLALCHEMY_DATABASE_URI"] = database_url
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["JWT_SECRET_KEY"] = jwt_secret_key
+
+    redis_client = redis.Redis.from_url(redis_url, decode_responses=True)
+    app.extensions["redis_client"] = redis_client
 
     db.init_app(app)
     Migrate(app, db)
-    JWTManager(app)
+    jwt.init_app(app)
     app.register_blueprint(auth_bp)
 
     return app
