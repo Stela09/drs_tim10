@@ -3,12 +3,7 @@ from datetime import date
 
 import redis
 from flask import Blueprint, current_app, jsonify, request
-from flask_jwt_extended import (
-    create_access_token,
-    get_jwt,
-    get_jwt_identity,
-    jwt_required,
-)
+from flask_jwt_extended import create_access_token, get_jwt, jwt_required
 from sqlalchemy.exc import IntegrityError
 
 from auth.password_utils import hash_password, verify_password
@@ -40,6 +35,17 @@ def register():
         for field in text_fields
     ):
         return jsonify({"error": "Popuni sva obavezna polja."}), 400
+
+    max_lengths = {
+        "first_name": 100,
+        "last_name": 100,
+        "gender": 30,
+        "country": 100,
+        "street": 150,
+        "house_number": 30,
+    }
+    if any(len(data[field].strip()) > limit for field, limit in max_lengths.items()):
+        return jsonify({"error": "Neko od polja je predugačko."}), 400
 
     password = data.get("password")
     if not isinstance(password, str) or len(password) < 8:
@@ -87,7 +93,7 @@ def register():
         db.session.rollback()
         return jsonify({"error": "Korisnik sa tim emailom već postoji."}), 409
 
-    return jsonify({"message": "Registracija je uspešna."}), 201    
+    return jsonify({"message": "Registracija je uspešna."}), 201
 
 
 @auth_bp.post("/login")
@@ -147,18 +153,6 @@ def login():
 
     access_token = create_access_token(identity=str(user.id))
     return jsonify({"access_token": access_token}), 200
-
-
-@auth_bp.get("/me")
-@jwt_required()
-def me():
-    user_id = get_jwt_identity()
-    user = db.session.get(User, int(user_id))
-
-    if not user:
-        return jsonify({"error": "Korisnik nije pronađen."}), 404
-
-    return jsonify({"id": user.id, "email": user.email}), 200
 
 
 @auth_bp.post("/logout")

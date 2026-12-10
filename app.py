@@ -6,8 +6,12 @@ from flask import Flask, current_app
 from flask_jwt_extended import JWTManager
 from flask_migrate import Migrate
 
+import auth.socket_events
+from auth.profile_routes import profile_bp
+from extensions import socketio
 from models import db
 from auth.routes import auth_bp
+from auth.author_routes import author_bp
 
 
 load_dotenv()
@@ -49,10 +53,15 @@ def create_app():
     redis_client = redis.Redis.from_url(redis_url, decode_responses=True)
     app.extensions["redis_client"] = redis_client
 
+
     db.init_app(app)
     Migrate(app, db)
     jwt.init_app(app)
+    socketio.init_app(app)
+
     app.register_blueprint(auth_bp)
+    app.register_blueprint(profile_bp)
+    app.register_blueprint(author_bp)
 
     return app
 
