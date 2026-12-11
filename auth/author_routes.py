@@ -4,9 +4,11 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 from auth.decorators import admin_required
 from extensions import socketio
 from models import AuthorRequest, User, db
+from workers.email_queue import send_email_async
 
 
 author_bp = Blueprint("author_requests", __name__, url_prefix="/auth")
+
 
 @author_bp.post("/author-request")
 @jwt_required()
@@ -47,6 +49,7 @@ def submit_author_request():
         "message": "Zahtev za ulogu autora poslat je administratoru."
     }), 201
 
+
 @author_bp.get("/admin/author-requests")
 @admin_required
 def list_author_requests():
@@ -68,6 +71,7 @@ def list_author_requests():
         }
         for author_request, user in rows
     ]), 200
+
 
 @author_bp.post("/admin/author-requests/<int:request_id>/decision")
 @admin_required
@@ -109,6 +113,23 @@ def decide_author_request(request_id):
         author_request.rejection_reason = reason.strip()
 
     db.session.commit()
+
+    if decision == "approved":
+        send_email_async(
+            user.email,
+            "Tvoj zahtev za ulogu autora je odobren",
+            f"Zdravo {user.first_name},\n\n"
+            "Administrator je odobrio tvoj zahtev. Sada možeš da postavljaš "
+            "nove ribolovne lokacije na platformu.\n",
+        )
+    else:
+        send_email_async(
+            user.email,
+            "Tvoj zahtev za ulogu autora je odbijen",
+            f"Zdravo {user.first_name},\n\n"
+            "Administrator je odbio tvoj zahtev za ulogu autora.\n"
+            f"Razlog: {author_request.rejection_reason}\n",
+        )
 
     return jsonify({
         "request_id": author_request.id,
