@@ -12,6 +12,7 @@ from auth.author_routes import author_bp
 from auth.profile_routes import profile_bp
 from auth.routes import auth_bp
 from auth.admin_routes import admin_bp
+from auth.report_routes import report_bp
 from extensions import socketio
 from models import db
 
@@ -68,6 +69,7 @@ def create_app():
     app.register_blueprint(profile_bp)
     app.register_blueprint(author_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(report_bp)
 
     return app
 

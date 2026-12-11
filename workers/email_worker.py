@@ -21,7 +21,7 @@ from dotenv import load_dotenv
 from workers.email_queue import FAILED_KEY, QUEUE_KEY
 
 MAX_ATTEMPTS = 3
-RETRY_DELAY_SECONDS = 2
+RETRY_DELAY_SECONDS = 12
 
 log = logging.getLogger("email_worker")
 
@@ -62,6 +62,10 @@ def deliver(job):
         server.send_message(message)
 
     log.info("Imejl poslat: %s (%s)", job["to"], job["subject"])
+
+    interval = float(os.getenv("SMTP_MIN_INTERVAL", "0"))
+    if interval > 0:
+        time.sleep(interval)
 
 
 def process_next(client, wait_seconds=5):
