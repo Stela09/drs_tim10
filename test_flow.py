@@ -47,6 +47,7 @@ def main():
     suffix = uuid.uuid4().hex[:8]
     admin_email = f"admin-{suffix}@example.invalid"
     user_email = f"riba-{suffix}@example.invalid"
+    victim_email = f"brisanje-{suffix}@example.invalid"
 
     client = app.test_client()
     redis_client = app.extensions["redis_client"]
@@ -66,6 +67,11 @@ def main():
         check("register admin", client.post("/auth/register", json=payload(admin_email)).status_code, 201)
         check("register duplikat", client.post("/auth/register", json=payload(user_email)).status_code, 409)
         check("register predugacko polje", client.post("/auth/register", json={**payload(f"dugo-{suffix}@example.invalid"), "house_number": "x" * 31}).status_code, 400)
+
+        preflight = client.options("/auth/login", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST"})
+        check("CORS dozvoljen klijent", preflight.headers.get("Access-Control-Allow-Origin"), "http://localhost:5173")
+        tudj = client.options("/auth/login", headers={"Origin": "http://tudji-sajt.com", "Access-Control-Request-Method": "POST"})
+        check("CORS tudji sajt", tudj.headers.get("Access-Control-Allow-Origin"), None)
 
         # Admina pravimo direktno u bazi (svi novi nalozi su ribolovci)
         admin = db.session.scalars(db.select(User).filter_by(email=admin_email)).first()
@@ -114,6 +120,29 @@ def main():
         check("odobravanje", client.post(url, json={"decision": "approved"}, headers=auth(admin_token)).status_code, 200)
         check("uloga posle odobravanja", client.get("/auth/me", headers=auth(user_token)).get_json()["role"], "author")
 
+        # --- Admin: korisnici, brojevi, brisanje ---
+        admin_id = client.get("/auth/me", headers=auth(admin_token)).get_json()["id"]
+        check("ribolovac ne vidi listu korisnika", client.get("/admin/users", headers=auth(user_token)).status_code, 403)
+        r = client.get("/admin/users", headers=auth(admin_token))
+        check("admin lista korisnika", r.status_code, 200)
+        check("lista nema hes lozinke", any("password_hash" in u for u in r.get_json()), False)
+        check("test korisnik je u listi", user_email in [u["email"] for u in r.get_json()], True)
+
+        r = client.get("/admin/stats", headers=auth(admin_token))
+        check("admin brojevi", r.status_code, 200)
+        stats = r.get_json()
+        check("brojevi: autori + ribolovci = ukupno", stats["authors"] + stats["fishermen"], stats["total_users"])
+
+        
+        client.post("/auth/register", json=payload(victim_email))
+        victim_id = [u["id"] for u in client.get("/admin/users", headers=auth(admin_token)).get_json() if u["email"] == victim_email][0]
+        check("ne-admin ne brise naloge", client.delete(f"/admin/users/{victim_id}", headers=auth(user_token)).status_code, 403)
+        check("admin ne brise admina", client.delete(f"/admin/users/{admin_id}", headers=auth(admin_token)).status_code, 403)
+        check("brisanje nepostojeceg", client.delete("/admin/users/99999999", headers=auth(admin_token)).status_code, 404)
+        check("brisanje naloga", client.delete(f"/admin/users/{victim_id}", headers=auth(admin_token)).status_code, 200)
+        r = client.get("/admin/users", headers=auth(admin_token))
+        check("obrisan nije u listi", victim_email in [u["email"] for u in r.get_json()], False)
+
         # --- Odjava (blacklist) ---
         check("logout", client.post("/auth/logout", headers=auth(user_token)).status_code, 200)
         check("token posle logout-a", client.get("/auth/me", headers=auth(user_token)).status_code, 401)
@@ -125,7 +154,7 @@ def main():
 
     finally:
         # --- Ciscenje ---
-        for email in (admin_email, user_email):
+        for email in (admin_email, user_email, victim_email):
             redis_client.delete(f"auth:login-failures:{email}", f"auth:login-lock:{email}")
             user = db.session.scalars(db.select(User).filter_by(email=email)).first()
             if user:

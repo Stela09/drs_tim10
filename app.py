@@ -3,15 +3,17 @@ import os
 import redis
 from dotenv import load_dotenv
 from flask import Flask, current_app
+from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_migrate import Migrate
 
 import auth.socket_events
+from auth.author_routes import author_bp
 from auth.profile_routes import profile_bp
+from auth.routes import auth_bp
+from auth.admin_routes import admin_bp
 from extensions import socketio
 from models import db
-from auth.routes import auth_bp
-from auth.author_routes import author_bp
 
 
 load_dotenv()
@@ -46,6 +48,8 @@ def create_app():
     if not redis_url:
         raise RuntimeError("REDIS_URL nije podešen u .env fajlu.")
 
+    client_url = os.getenv("CLIENT_URL", "http://localhost:5173")
+
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["JWT_SECRET_KEY"] = jwt_secret_key
@@ -53,15 +57,17 @@ def create_app():
     redis_client = redis.Redis.from_url(redis_url, decode_responses=True)
     app.extensions["redis_client"] = redis_client
 
+    CORS(app, origins=[client_url])
 
     db.init_app(app)
     Migrate(app, db)
     jwt.init_app(app)
-    socketio.init_app(app)
+    socketio.init_app(app, cors_allowed_origins=[client_url])
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(profile_bp)
     app.register_blueprint(author_bp)
+    app.register_blueprint(admin_bp)
 
     return app
 
