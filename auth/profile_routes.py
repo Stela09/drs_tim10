@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from sqlalchemy.exc import IntegrityError
 
+from auth.image_utils import ImageError, delete_local_image, save_image
 from auth.password_utils import hash_password, verify_password
 from models import User, db
 
@@ -144,3 +145,29 @@ def change_password():
     db.session.commit()
 
     return jsonify({"message": "Lozinka je uspešno promenjena."}), 200
+
+
+@profile_bp.post("/me/image")
+@jwt_required()
+def upload_profile_image():
+    file = request.files.get("image")
+    if file is None or not file.filename:
+        return jsonify({"error": "Pošalji sliku u polju 'image'."}), 400
+
+    user = db.session.get(User, int(get_jwt_identity()))
+    if user is None:
+        return jsonify({"error": "Korisnik nije pronađen."}), 404
+
+    try:
+        new_url = save_image(file)
+    except ImageError as error:
+        return jsonify({"error": error.message}), error.status_code
+
+    old_url = user.profile_image_url
+    user.profile_image_url = new_url
+    db.session.commit()
+
+    # Stara slika se briše tek posle uspešnog upisa u bazu.
+    delete_local_image(old_url)
+
+    return jsonify({"profile_image_url": new_url}), 200
