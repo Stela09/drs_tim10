@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from sqlalchemy.exc import IntegrityError
 
+from auth.password_utils import hash_password, verify_password
 from models import User, db
 
 
@@ -110,3 +111,36 @@ def update_me():
         return jsonify({"error": "Korisnik sa tim emailom već postoji."}), 409
 
     return jsonify({"message": "Profil je uspešno izmenjen."}), 200
+
+
+@profile_bp.patch("/me/password")
+@jwt_required()
+def change_password():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Zahtev mora sadržati JSON podatke."}), 400
+
+    current_password = data.get("current_password")
+    new_password = data.get("new_password")
+
+    if not isinstance(current_password, str) or not isinstance(new_password, str):
+        return jsonify({"error": "Unesi trenutnu i novu lozinku."}), 400
+
+    if len(new_password) < 8:
+        return jsonify({"error": "Lozinka mora imati najmanje 8 znakova."}), 400
+
+    user = db.session.get(User, int(get_jwt_identity()))
+    if user is None:
+        return jsonify({"error": "Korisnik nije pronađen."}), 404
+
+    if not verify_password(current_password, user.password_hash):
+        return jsonify({"error": "Trenutna lozinka nije ispravna."}), 400
+
+    if current_password == new_password:
+        return jsonify({"error": "Nova lozinka mora da se razlikuje od trenutne."}), 400
+
+    user.password_hash = hash_password(new_password)
+    db.session.commit()
+
+    return jsonify({"message": "Lozinka je uspešno promenjena."}), 200

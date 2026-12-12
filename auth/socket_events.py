@@ -3,6 +3,7 @@ from flask import current_app
 from flask_jwt_extended import decode_token
 from flask_jwt_extended.exceptions import JWTExtendedException
 from flask_socketio import join_room
+from jwt.exceptions import PyJWTError
 
 from extensions import socketio
 from models import User, db
@@ -19,7 +20,7 @@ def admin_socket_connect(auth):
 
     try:
         claims = decode_token(access_token)
-    except JWTExtendedException:
+    except (JWTExtendedException, PyJWTError):
         return False
 
     if claims.get("type") != "access":

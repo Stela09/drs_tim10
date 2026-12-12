@@ -94,6 +94,20 @@ def main():
         check("PATCH /me uloga zabranjena", client.patch("/auth/me", json={"role": "admin"}, headers=auth(user_token)).status_code, 400)
         check("PATCH /me nepoznato polje", client.patch("/auth/me", json={"city": "x"}, headers=auth(user_token)).status_code, 400)
 
+        # --- Promena lozinke ---
+        NEW_PASSWORD = "NovaLozinka123"
+
+        def change_password(current, new, token=user_token):
+            return client.patch("/auth/me/password", json={"current_password": current, "new_password": new}, headers=auth(token)).status_code
+
+        check("lozinka: bez tokena", client.patch("/auth/me/password", json={}).status_code, 401)
+        check("lozinka: pogresna trenutna", change_password("pogresna123", NEW_PASSWORD), 400)
+        check("lozinka: prekratka nova", change_password(PASSWORD, "kratka"), 400)
+        check("lozinka: ista kao stara", change_password(PASSWORD, PASSWORD), 400)
+        check("lozinka: promena", change_password(PASSWORD, NEW_PASSWORD), 200)
+        check("login sa novom lozinkom", client.post("/auth/login", json={"email": user_email, "password": NEW_PASSWORD}).status_code, 200)
+        check("lozinka: vracanje na staru", change_password(NEW_PASSWORD, PASSWORD), 200)
+
         # --- Zahtev za autora ---
         check("zahtev za autora", client.post("/auth/author-request", headers=auth(user_token)).status_code, 201)
         check("zahtev duplikat", client.post("/auth/author-request", headers=auth(user_token)).status_code, 409)
