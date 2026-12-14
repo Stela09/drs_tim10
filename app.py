@@ -15,6 +15,7 @@ from auth.admin_routes import admin_bp
 from auth.image_utils import uploads_bp
 from auth.report_routes import report_bp
 from extensions import socketio
+from locations.routes import locations_bp
 from models import db
 
 
@@ -72,6 +73,7 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(report_bp)
     app.register_blueprint(uploads_bp)
+    app.register_blueprint(locations_bp)
 
     return app
 
