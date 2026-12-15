@@ -12,6 +12,8 @@ ponovo izračuna iz baze. TTL služi kao zaštita ako invalidacija ikad zakaže.
 
 Keš vremenske prognoze nije ovde, njega drži Osoba 3.
 """
+import json
+
 import redis
 from flask import current_app
 
@@ -29,3 +31,32 @@ def invalidate_location_caches():
         )
     except redis.exceptions.RedisError:
         current_app.logger.exception("Keš lokacija nije obrisan: Redis nije dostupan.")
+
+
+def get_cached(key):
+    """Vraća keširanu vrednost (JSON) ili None ako je nema ili Redis ne radi."""
+    try:
+        raw = current_app.extensions["redis_client"].get(key)
+    except redis.exceptions.RedisError:
+        current_app.logger.exception("Keš nije pročitan: Redis nije dostupan.")
+        return None
+
+    if raw is None:
+        return None
+
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+def set_cached(key, value, ttl=CACHE_TTL_SECONDS):
+    """Upisuje vrednost u keš sa TTL-om. Nikada ne baca izuzetak."""
+    try:
+        current_app.extensions["redis_client"].set(
+            key,
+            json.dumps(value, ensure_ascii=False),
+            ex=ttl,
+        )
+    except redis.exceptions.RedisError:
+        current_app.logger.exception("Keš nije upisan: Redis nije dostupan.")
