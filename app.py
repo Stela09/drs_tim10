@@ -19,6 +19,7 @@ from locations.routes import locations_bp
 import locations.socket_events
 from locations.interactions import interactions_bp
 from locations.authors import authors_bp
+from catches.routes import catches_bp
 from models import db
 
 
@@ -79,6 +80,7 @@ def create_app():
     app.register_blueprint(locations_bp)
     app.register_blueprint(interactions_bp)
     app.register_blueprint(authors_bp)
+    app.register_blueprint(catches_bp)
 
     return app
 

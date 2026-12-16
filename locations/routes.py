@@ -5,7 +5,7 @@ from auth.decorators import role_required
 from auth.image_utils import ImageError, delete_local_image, save_image
 from locations.cache import invalidate_location_caches
 from locations.validation import validate_location
-from models import Comment, Favorite, Follow, Location, Rating, User, db
+from models import Catch, Comment, Favorite, Follow, Location, Rating, User, db
 
 
 locations_bp = Blueprint("locations", __name__, url_prefix="/locations")
@@ -238,13 +238,20 @@ def delete_location(location_id):
     if error_response:
         return error_response
 
-    # Redovi komentara i ocena se brišu u bazi (ON DELETE CASCADE), a slike
-    # na disku moramo sami. Osoba 3 treba da doda isto za slike ulova.
+    # Redovi komentara, ocena i ulova se brišu u bazi (ON DELETE CASCADE), a
+    # slike na disku moramo sami.
     image_urls = [location.image_url] + list(
         db.session.scalars(
             db.select(Comment.image_url).where(
                 Comment.location_id == location.id,
                 Comment.image_url.is_not(None),
+            )
+        )
+    ) + list(
+        db.session.scalars(
+            db.select(Catch.image_url).where(
+                Catch.location_id == location.id,
+                Catch.image_url.is_not(None),
             )
         )
     )
