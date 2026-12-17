@@ -1,14 +1,20 @@
 import { Routes, Route, Navigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
+import ProtectedRoute from "./ProtectedRoute"
 import Login from "../pages/auth/Login"
+import Locations from "../pages/locations/Locations"
 
 export default function AppRoutes() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
+  const home = user?.role === "admin" ? "/admin" : "/locations"
   return <Routes>
-    <Route path="/login" element={user ? <Navigate to="/locations" replace /> : <Login />} />
-    <Route path="/locations" element={user
-      ? <><h1>Ribolovne lokacije</h1><button onClick={logout}>Odjava</button></>
-      : <Navigate to="/login" replace />} />
-    <Route path="*" element={<Navigate to="/locations" replace />} />
+    <Route path="/login" element={user ? <Navigate to={home} replace /> : <Login />} />
+    <Route element={<ProtectedRoute />}>
+      <Route path="/locations" element={<Locations />} />
+    </Route>
+    <Route element={<ProtectedRoute roles={["admin"]} />}>
+      <Route path="/admin" element={<h1>Zahtevi za ulogu autora</h1>} />
+    </Route>
+    <Route path="*" element={<Navigate to={user ? home : "/login"} replace />} />
   </Routes>
 }

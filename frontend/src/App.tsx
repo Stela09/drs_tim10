@@ -1,5 +1,6 @@
+import Navbar from "./components/Navbar"
 import AppRoutes from "./routes/AppRoutes"
 
 export default function App() {
-  return <main><AppRoutes /></main>
+  return <><Navbar /><main><AppRoutes /></main></>
 }
