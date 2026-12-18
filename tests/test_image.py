@@ -2,7 +2,7 @@
 Test slike profila (POST /auth/me/image) preko Flask test klijenta.
 
 Pokretanje (iz foldera projekta, sa pokrenutim docker compose):
-    .\\.venv\\Scripts\\python.exe -B test_image.py
+    .\\.venv\\Scripts\\python.exe -B -m tests.test_image
 
 Skripta sama pravi korisnika i slike u memoriji, a na kraju brise sve sto je
 napravila (korisnika i sacuvane slike).
@@ -17,7 +17,7 @@ from PIL import Image
 
 from app import app
 from auth.image_utils import MAX_IMAGE_BYTES, delete_local_image
-from models import User, db
+from models import UploadedImage, User, db
 
 failures = []
 
@@ -67,7 +67,8 @@ def main():
         check("nedozvoljen format (GIF)", upload(make_image("GIF"), "a.gif").status_code, 400)
         check("prevelika slika", upload(BytesIO(b"x" * (MAX_IMAGE_BYTES + 10)), "velika.png").status_code, 413)
 
-        r = upload(make_image("PNG"), "profil.png")
+        png = make_image("PNG").getvalue()
+        r = upload(BytesIO(png), "profil.png")
         check("PNG: upload", r.status_code, 200)
         url1 = r.get_json()["profile_image_url"]
         urls.append(url1)
@@ -79,6 +80,10 @@ def main():
         served = client.get(url1)
         check("slika se servira", served.status_code, 200)
         check("tip slike", served.mimetype, "image/png")
+        with app.app_context():
+            row = db.session.get(UploadedImage, url1)
+            check("PNG je u bazi", row is not None and row.data == png, True)
+        check("isti sadržaj preko HTTP", served.data == png, True)
         served.close()
 
         r = upload(make_image("JPEG"), "nova.jpg")
@@ -88,6 +93,8 @@ def main():
         check("nova slika ima drugi url", url2 != url1, True)
         check("stara slika je obrisana", client.get(url1).status_code, 404)
 
+        with app.app_context():
+            check("stari zapis obrisan", db.session.get(UploadedImage, url1) is None, True)
         check("path traversal", client.get("/uploads/..%2Fapp.py").status_code, 404)
     finally:
         with app.app_context():
@@ -96,8 +103,9 @@ def main():
                 if obj is not None:
                     db.session.delete(obj)
                     db.session.commit()
-        for url in urls:
-            delete_local_image(url)
+            for url in urls:
+                check("nema zaostale slike", db.session.get(UploadedImage, url) is None, True)
+                delete_local_image(url)
 
     print()
     print("SVE PROSLO" if not failures else f"PALO: {failures}")

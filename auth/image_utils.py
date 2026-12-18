@@ -1,18 +1,11 @@
-"""
-Čuvanje i posluživanje slika (za sada lokalno, u folderu UPLOAD_DIR).
-
-PRIVREMENO REŠENJE: kad Osoba 4 završi zajednički upload (Cloudinary ili baza),
-menja se samo funkcija save_image(): treba da vrati javni URL slike. Rute
-koje je pozivaju (npr. POST /auth/me/image) ostaju iste.
-
-Upotreba:
-    url = save_image(request.files["image"])   # baca ImageError ako slika nije ispravna
-"""
+"""Nove slike se čuvaju u PostgreSQL-u. Stari lokalni fajlovi ostaju čitljivi."""
+import re
+from models import UploadedImage, db
 import os
 import uuid
 from io import BytesIO
 
-from flask import Blueprint, abort, send_from_directory
+from flask import Blueprint, Response, abort, send_from_directory
 from PIL import Image, UnidentifiedImageError
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
@@ -57,19 +50,25 @@ def save_image(file_storage):
         raise ImageError("Dozvoljeni formati su JPG, PNG i WEBP.")
 
     filename = f"{uuid.uuid4().hex}.{extension}"
-    os.makedirs(upload_dir(), exist_ok=True)
-    with open(os.path.join(upload_dir(), filename), "wb") as out:
-        out.write(data)
+    url = f"/uploads/{filename}"
+    mime = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+    # Pozivalac potvrđuje i sliku i promenu URL-a u istoj transakciji.
+    db.session.add(UploadedImage(url=url, mime_type=mime[extension], data=data))
+    return url
 
-    return f"/uploads/{filename}"
+
+def valid_filename(filename):
+    return re.fullmatch(r"[0-9a-f]{32}\.(jpg|png|webp)", filename) is not None
 
 
 def delete_local_image(url):
-    """Briše sliku koju je sačuvala save_image(). Spoljašnje URL-ove ignoriše."""
+    """Samo za stare fajlove. PostgreSQL okidač uklanja slike iz baze."""
     if not isinstance(url, str) or not url.startswith("/uploads/"):
         return
 
-    filename = os.path.basename(url)
+    filename = url.removeprefix("/uploads/")
+    if not valid_filename(filename):
+        return
     path = os.path.join(upload_dir(), filename)
     try:
         os.remove(path)
@@ -80,6 +79,10 @@ def delete_local_image(url):
 @uploads_bp.get("/uploads/<filename>")
 def serve_image(filename):
     # Javno dostupno, jer slike vide i drugi korisnici (npr. profil autora).
-    if os.path.basename(filename) != filename:
+    if not valid_filename(filename):
         abort(404)
+    image = db.session.get(UploadedImage, "/uploads/" + filename)
+    if image is not None:
+        return Response(image.data, mimetype=image.mime_type,
+                        headers={"X-Content-Type-Options": "nosniff"})
     return send_from_directory(upload_dir(), filename)
