@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext"
 import ProtectedRoute from "./ProtectedRoute"
 import Login from "../pages/auth/Login"
 import Locations from "../pages/locations/Locations"
+import Requests from "../pages/admin/Requests"
 
 export default function AppRoutes() {
   const { user } = useAuth()
@@ -13,7 +14,7 @@ export default function AppRoutes() {
       <Route path="/locations" element={<Locations />} />
     </Route>
     <Route element={<ProtectedRoute roles={["admin"]} />}>
-      <Route path="/admin" element={<h1>Zahtevi za ulogu autora</h1>} />
+      <Route path="/admin" element={<Requests />} />
     </Route>
     <Route path="*" element={<Navigate to={user ? home : "/login"} replace />} />
   </Routes>
