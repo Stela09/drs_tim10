@@ -4,6 +4,7 @@ import ProtectedRoute from "./ProtectedRoute"
 import Login from "../pages/auth/Login"
 import Locations from "../pages/locations/Locations"
 import Requests from "../pages/admin/Requests"
+import Users from "../pages/admin/Users"
 
 export default function AppRoutes() {
   const { user } = useAuth()
@@ -15,6 +16,7 @@ export default function AppRoutes() {
     </Route>
     <Route element={<ProtectedRoute roles={["admin"]} />}>
       <Route path="/admin" element={<Requests />} />
+      <Route path="/admin/users" element={<Users />} />
     </Route>
     <Route path="*" element={<Navigate to={user ? home : "/login"} replace />} />
   </Routes>

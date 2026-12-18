@@ -1,0 +1,24 @@
+.user-filters, .users article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px 150px;
+  align-items: center;
+  gap: 18px;
+}
+.user-filters { align-items: end; margin-bottom: 24px }
+.user-filters input, .user-filters select {
+  width: 100%;
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+  background: white;
+  color: inherit;
+  border: 1px solid #b4c9c1;
+  border-radius: 8px;
+  height: 46px;
+}
+.users article { padding: 16px 20px; margin-bottom: 10px }
+.users button { margin: 0 }
+@media (max-width: 700px) {
+  .user-filters, .users article { grid-template-columns: 1fr; gap: 10px }
+}

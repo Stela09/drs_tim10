@@ -19,7 +19,10 @@ export default function Navbar() {
       <Link className="brand" to="/">≋ Na vodi</Link>
       {user && <>
         <NavLink to="/locations">Lokacije</NavLink>
-        {user.role === "admin" && <NavLink to="/admin">Zahtevi</NavLink>}
+        {user.role === "admin" && <>
+          <NavLink to="/admin" end>Zahtevi</NavLink>
+          <NavLink to="/admin/users">Korisnici</NavLink>
+        </>}
         <span>{user.first_name}</span>
         <button onClick={logout}>Odjava</button>
       </>}
