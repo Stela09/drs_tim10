@@ -247,3 +247,11 @@ class Catch(db.Model):
         nullable=False,
         server_default=db.func.now(),
     )
+
+
+class UploadedImage(db.Model):
+    __tablename__ = "uploaded_images"
+
+    url = db.Column(db.String(500), primary_key=True)
+    mime_type = db.Column(db.String(32), nullable=False)
+    data = db.Column(db.LargeBinary, nullable=False)
