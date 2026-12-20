@@ -5,6 +5,11 @@ import Login from "../pages/auth/Login"
 import Register from "../pages/auth/Register"
 import Profile from "../pages/profile/Profile"
 import Locations from "../pages/locations/Locations"
+import LocationDetail from "../pages/locations/LocationDetail"
+import LocationForm from "../pages/locations/LocationForm"
+import Popular from "../pages/locations/Popular"
+import MyLocations from "../pages/locations/MyLocations"
+import AuthorProfile from "../pages/authors/AuthorProfile"
 import Requests from "../pages/admin/Requests"
 import Users from "../pages/admin/Users"
 
@@ -16,7 +21,15 @@ export default function AppRoutes() {
     <Route path="/register" element={user ? <Navigate to={home} replace /> : <Register />} />
     <Route element={<ProtectedRoute />}>
       <Route path="/locations" element={<Locations />} />
+      <Route path="/locations/:id" element={<LocationDetail />} />
+      <Route path="/popular" element={<Popular />} />
+      <Route path="/my-locations" element={<MyLocations />} />
+      <Route path="/authors/:id" element={<AuthorProfile />} />
       <Route path="/profile" element={<Profile />} />
+    </Route>
+    <Route element={<ProtectedRoute roles={["author"]} />}>
+      <Route path="/locations/new" element={<LocationForm />} />
+      <Route path="/locations/:id/edit" element={<LocationForm />} />
     </Route>
     <Route element={<ProtectedRoute roles={["admin"]} />}>
       <Route path="/admin" element={<Requests />} />

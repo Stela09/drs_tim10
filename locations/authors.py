@@ -19,7 +19,7 @@ from locations.cache import (
     set_cached,
 )
 from locations.routes import serialize_locations
-from models import Favorite, Location, Rating, User, db
+from models import Catch, Favorite, Location, Rating, User, db
 
 
 authors_bp = Blueprint("authors", __name__)
@@ -93,6 +93,33 @@ def compute_top_authors():
     ]
 
 
+def heaviest_catch_of_author(author_id):
+    """Najteža riba uhvaćena na bilo kojoj lokaciji autora, ili None."""
+    row = db.session.execute(
+        db.select(Catch, Location, User)
+        .join(Location, Catch.location_id == Location.id)
+        .join(User, Catch.user_id == User.id)
+        .where(Location.author_id == author_id)
+        .order_by(Catch.weight_kg.desc(), Catch.id)
+        .limit(1)
+    ).first()
+    if row is None:
+        return None
+
+    catch, location, angler = row
+    return {
+        "id": catch.id,
+        "species": catch.species,
+        "weight_kg": catch.weight_kg,
+        "length_cm": catch.length_cm,
+        "caught_on": catch.caught_on.isoformat(),
+        "image_url": catch.image_url,
+        "location_id": location.id,
+        "location_name": location.name,
+        "user": {"id": angler.id, "first_name": angler.first_name, "last_name": angler.last_name},
+    }
+
+
 @authors_bp.get("/locations/popular")
 @jwt_required()
 def popular_locations():
@@ -152,7 +179,6 @@ def author_profile(author_id):
         "locations_count": len(locations),
         "average_rating": round(float(average), 2) if average is not None else None,
         "ratings_count": ratings_count,
-        # Popunjava Osoba 3 kad postoji tabela ulova (najteži ulov autora).
-        "heaviest_catch": None,
+        "heaviest_catch": heaviest_catch_of_author(author_id),
         "locations": locations,
     }), 200
