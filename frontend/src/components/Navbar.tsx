@@ -23,8 +23,12 @@ export default function Navbar() {
           <NavLink to="/admin" end>Zahtevi</NavLink>
           <NavLink to="/admin/users">Korisnici</NavLink>
         </>}
-        <span>{user.first_name}</span>
+        <NavLink to="/profile">Profil · {user.first_name}</NavLink>
         <button onClick={logout}>Odjava</button>
+      </>}
+      {!user && <>
+        <NavLink to="/login">Prijava</NavLink>
+        <NavLink to="/register">Registracija</NavLink>
       </>}
     </nav></header>
     {notice && <aside role="status">{notice} <button onClick={() => setNotice("")}>Zatvori</button></aside>}

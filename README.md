@@ -6,7 +6,7 @@ Platforma za razmenu ribolovnih lokacija i ulova.
 
 ### Pokretanje
 
-1. Virtuelno okruženje i paketi:
+1. Virtuelno okruženje i paketi (Python 3.11):
 
    ```
    python -m venv .venv
@@ -15,8 +15,8 @@ Platforma za razmenu ribolovnih lokacija i ulova.
    ```
 
 2. Kopiraj `.env.example` u `.env` i popuni vrednosti (`JWT_SECRET_KEY`,
-   `POSTGRES_PASSWORD`, `DATABASE_URL`). SMTP podaci su iz Mailtrap-a
-   (Sandbox, pa SMTP Settings), upisani bez znakova `<` i `>`.
+   `POSTGRES_PASSWORD`, `DATABASE_URL`). SMTP podaci su za Gmail (lozinka za
+   aplikaciju) ili Mailtrap (za razvoj), upisani bez znakova `<` i `>`.
 
 3. Baza i Redis (Docker Desktop mora da radi):
 
@@ -27,21 +27,44 @@ Platforma za razmenu ribolovnih lokacija i ulova.
 4. Tabele u bazi i server:
 
    ```
-   flask --app app db upgrade
-   flask --app app run
+   python -m flask --app app db upgrade
+   python -m flask --app app run
    ```
 
    Engine radi na http://127.0.0.1:5000.
 
-### Worker procesi (svaki u svom terminalu)
+5. Worker procesi, svaki u svom terminalu:
 
-```
-python -m workers.email_worker
-python -m workers.pdf_worker
-```
+   ```
+   python -m workers.email_worker
+   python -m workers.pdf_worker
+   ```
 
-- `email_worker` šalje imejlove iz Redis reda (poziva se preko `send_email_async`).
-- `pdf_worker` pravi PDF izveštaje (admin ih traži preko `POST /admin/reports`).
+   - `email_worker` šalje imejlove iz Redis reda (poziva se preko `send_email_async`).
+   - `pdf_worker` pravi PDF izveštaje (admin ih traži preko `POST /admin/reports`).
+
+6. Frontend:
+
+   ```
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   Klijent radi na http://localhost:5173.
+
+### Autentifikacija i Redis
+
+- JWT važi 1 sat. Pri odjavi se `jti` tokena upisuje u Redis (`jwt:revoked:<jti>`) sa TTL-om jednakim preostalom vremenu tokena, pa odjavljen token više ne važi.
+- Neuspešne prijave (pogrešan imejl ili lozinka) broje se u `auth:login-failures:<email>` (TTL 15 min). Posle 3 pokušaja postavlja se `auth:login-lock:<email>` (TTL 15 min), a prijava vraća 429.
+- Lozinke se čuvaju hešovane.
+- Uloge su `fisherman`, `author` i `admin`. Ribolovac šalje zahtev za ulogu autora, a admin ga odobrava ili odbija (razlog je obavezan pri odbijanju). Admin zahteve vidi u realnom vremenu preko Socket.IO (namespace `/admin`).
+- Admin ne može da obriše admin nalog.
+
+
+### Imejl
+
+Imejl se šalje iz posebnog procesa (`python -m workers.email_worker`), pa HTTP zahtev ne čeka slanje. Flask samo ubaci poruku u Redis red (`workers.email_queue.send_email_async`), a worker je šalje preko SMTP-a. SMTP podaci su u `.env` (Gmail sa lozinkom za aplikaciju, ili Mailtrap za razvoj).
 
 ### Admin nalog
 
@@ -52,6 +75,8 @@ docker exec -it drs_tim10_postgres psql -U drs_user -d drs_tim10 -c "UPDATE user
 ```
 
 ### Testovi (iz korena projekta, uz pokrenut docker compose)
+
+Dok se testovi pokreću, zaustavi email worker (testovi šalju imejlove na izmišljene adrese).
 
 ```
 python -B -m tests.test_flow

@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 import redis
 from dotenv import load_dotenv
@@ -21,6 +22,7 @@ from locations.interactions import interactions_bp
 from locations.authors import authors_bp
 from catches.routes import catches_bp
 from models import db
+
 
 
 load_dotenv()
@@ -60,6 +62,7 @@ def create_app():
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["JWT_SECRET_KEY"] = jwt_secret_key
+    app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=1)
 
     redis_client = redis.Redis.from_url(redis_url, decode_responses=True)
     app.extensions["redis_client"] = redis_client

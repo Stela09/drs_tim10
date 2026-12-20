@@ -6,5 +6,5 @@ from app import app
 from workers.email_queue import send_email_async
 
 with app.app_context():
-    ok = send_email_async("test@example.invalid", "Test naslov", "Zdravo iz reda!")
+    ok = send_email_async("milanovicstela@gmail.com", "Test naslov", "Zdravo iz reda!")
     print("Stavljeno u red:", ok)
