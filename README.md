@@ -55,14 +55,14 @@ Platforma za razmenu ribolovnih lokacija i ulova.
 
 7. Kreiranje test podataka (Seed):
 
-   U novom terminalu iz korena projekta, sa aktiviranim
-   virtuelnim okruženjem, pokrenuti:
+   Nakon pokretanja baze podataka i izvršavanja migracija,
+   u novom terminalu iz korena projekta pokrenuti sledeću komandu:
 
    ```
-   python seed.py
+   .\.venv\Scripts\python.exe seed.py
    ```
 
-   Skripta kreira tri test naloga:
+   Skripta automatski kreira tri test naloga:
 
    | Imejl | Uloga |
    |---|---|
@@ -70,14 +70,14 @@ Platforma za razmenu ribolovnih lokacija i ulova.
    | autor@example.invalid | Autor |
    | ribolovac@example.invalid | Ribolovac |
 
-   Kreiraju se i tri ribolovne lokacije.
+   Pored korisničkih naloga, skripta kreira i tri ribolovne lokacije.
 
-   Lozinke se automatski generišu i ispisuju u terminalu
-   samo prilikom kreiranja naloga. Potrebno ih je sačuvati.
+   Lozinke se automatski generišu i prikazuju u terminalu samo
+   prilikom kreiranja naloga, pa ih je potrebno sačuvati.
 
-   Svaki član tima dobija sopstvene lozinke.
-   Ponovno pokretanje skripte ne duplira podatke
-   i ne menja postojeće lozinke.
+   Svaki član tima dobija sopstvene lozinke u svojoj lokalnoj bazi
+   podataka. Ponovnim pokretanjem skripte ne dupliraju se podaci
+   niti se menjaju postojeće lozinke.
 
 ### Autentifikacija i Redis
 
