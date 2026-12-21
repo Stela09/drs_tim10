@@ -53,6 +53,32 @@ Platforma za razmenu ribolovnih lokacija i ulova.
 
    Klijent radi na http://localhost:5173.
 
+7. Kreiranje test podataka (Seed):
+
+   U novom terminalu iz korena projekta, sa aktiviranim
+   virtuelnim okruženjem, pokrenuti:
+
+   ```
+   python seed.py
+   ```
+
+   Skripta kreira tri test naloga:
+
+   | Imejl | Uloga |
+   |---|---|
+   | admin@example.invalid | Administrator |
+   | autor@example.invalid | Autor |
+   | ribolovac@example.invalid | Ribolovac |
+
+   Kreiraju se i tri ribolovne lokacije.
+
+   Lozinke se automatski generišu i ispisuju u terminalu
+   samo prilikom kreiranja naloga. Potrebno ih je sačuvati.
+
+   Svaki član tima dobija sopstvene lozinke.
+   Ponovno pokretanje skripte ne duplira podatke
+   i ne menja postojeće lozinke.
+
 ### Autentifikacija i Redis
 
 - JWT važi 1 sat. Pri odjavi se `jti` tokena upisuje u Redis (`jwt:revoked:<jti>`) sa TTL-om jednakim preostalom vremenu tokena, pa odjavljen token više ne važi.
