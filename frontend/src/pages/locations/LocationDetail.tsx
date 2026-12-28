@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 import { apiClient, errorText } from "../../api/apiClient"
 import { useAuth } from "../../context/AuthContext"
 import StarRating from "../../components/StarRating"
+import Forecast from "../../components/Forecast"
+import LocationCatches from "../../components/LocationCatches"
 import type { LocationComment, LocationDetailData, Page } from "../../types/Location"
 import { validateImage } from "../../utils/validation"
 import { difficulties, formatDate, imageSrc, ratingText, tagNames, waterTypes } from "../../utils/locationLabels"
@@ -135,7 +137,9 @@ export default function LocationDetail() {
       <p className="muted">Objavljeno {formatDate(location.created_at)}</p>
     </article>
 
-    {/* Osoba 3: ovde ide lista ulova sa lokacije i rekordni ulov, kao i prognoza. */}
+    <Forecast locationId={location.id} />
+
+    <LocationCatches locationId={location.id} />
 
     <Comments locationId={location.id} onPosted={() => run(async () => { await load() })} />
   </>

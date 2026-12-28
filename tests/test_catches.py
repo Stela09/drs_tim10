@@ -129,7 +129,9 @@ def main():
         check("rekord: tezina", r.get_json()["record"]["weight_kg"], 7.2)
 
         # --- Moji zapisi, izmena i brisanje (samo vlasnik) ---
-        check("moji: broj", len(client.get("/catches/mine", headers=h_angler).get_json()["items"]), 1)
+        mine = client.get("/catches/mine", headers=h_angler).get_json()["items"]
+        check("moji: broj", len(mine), 1)
+        check("moji: ime lokacije", mine[0]["location_name"], "Test lokacija")
         check("tudj zapis GET", client.get(f"/catches/{small_id}", headers=h_other).status_code, 403)
         check("tudj zapis PATCH", client.patch(f"/catches/{small_id}", json={"weight_kg": 99}, headers=h_other).status_code, 403)
         check("tudj zapis DELETE", client.delete(f"/catches/{small_id}", headers=h_other).status_code, 403)

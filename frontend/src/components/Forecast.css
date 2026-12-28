@@ -1,0 +1,26 @@
+.forecast-days { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); margin-bottom: 16px }
+.forecast-day { margin-bottom: 0; padding: 18px; border-top: 5px solid #b4c9c1 }
+.forecast-day.povoljni { border-top-color: #08695d }
+.forecast-day.umereni { border-top-color: #e0a800 }
+.forecast-day.nepovoljni { border-top-color: #912a22 }
+.forecast-day .score { margin: 4px 0 8px }
+.forecast-day .score strong { font: bold 44px/1 Georgia, serif }
+.forecast-day .score span { color: #4f6f69; margin-left: 4px }
+.badge { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 14px; font-weight: 600 }
+.badge.povoljni { background: #e4f5ee; color: #08695d }
+.badge.umereni { background: #fff3d6; color: #7a5200 }
+.badge.nepovoljni { background: #ffeae5; color: #912a22 }
+.facts { margin: 14px 0 }
+.facts div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid #edf3f0 }
+.facts dt { color: #4f6f69; font-size: 14px }
+.facts dd { margin: 0; font-weight: 600; font-size: 14px; text-align: right }
+.forecast-day details { margin-top: 10px; font-size: 14px }
+.forecast-day summary { cursor: pointer; color: #08695d; font-weight: 600 }
+.part { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin-top: 10px }
+.part .bar { grid-column: 1 / -1 }
+.part > span:nth-child(3) { grid-row: 1; grid-column: 2; font-weight: 600 }
+.bar { display: block; height: 8px; border-radius: 999px; background: #e4ece8; overflow: hidden }
+.bar span { display: block; height: 100%; background: #08695d; border-radius: 999px }
+.warning { color: #7a5200; background: #fff3d6; padding: 12px; border-radius: 8px }
+.forecast-current .stat-row div { color: #4f6f69; font-size: 14px }
+.forecast-current .stat-row strong { color: #123c38 }

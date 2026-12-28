@@ -160,13 +160,16 @@ def my_catches():
     if user is None:
         return jsonify({"error": "Korisnik nije pronađen."}), 404
 
-    catches = db.session.scalars(
-        db.select(Catch)
+    rows = db.session.execute(
+        db.select(Catch, Location.name)
+        .join(Location, Catch.location_id == Location.id)
         .where(Catch.user_id == user.id)
         .order_by(Catch.caught_on.desc(), Catch.id.desc())
     ).all()
 
-    return jsonify({"items": [catch_to_dict(c, user) for c in catches]}), 200
+    return jsonify({
+        "items": [{**catch_to_dict(c, user), "location_name": name} for c, name in rows]
+    }), 200
 
 
 @catches_bp.get("/catches/<int:catch_id>")

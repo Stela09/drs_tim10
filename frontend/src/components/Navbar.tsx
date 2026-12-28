@@ -21,6 +21,7 @@ export default function Navbar() {
         <NavLink to="/locations" end>Lokacije</NavLink>
         <NavLink to="/popular">Popularno</NavLink>
         <NavLink to="/my-locations">Moje</NavLink>
+        <NavLink to="/catches">Ulovi</NavLink>
         {user.role === "admin" && <>
           <NavLink to="/admin" end>Zahtevi</NavLink>
           <NavLink to="/admin/users">Korisnici</NavLink>

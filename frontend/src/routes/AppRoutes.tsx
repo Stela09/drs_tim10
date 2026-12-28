@@ -10,6 +10,7 @@ import LocationForm from "../pages/locations/LocationForm"
 import Popular from "../pages/locations/Popular"
 import MyLocations from "../pages/locations/MyLocations"
 import AuthorProfile from "../pages/authors/AuthorProfile"
+import MyCatches from "../pages/catches/MyCatches"
 import Requests from "../pages/admin/Requests"
 import Users from "../pages/admin/Users"
 
@@ -24,6 +25,7 @@ export default function AppRoutes() {
       <Route path="/locations/:id" element={<LocationDetail />} />
       <Route path="/popular" element={<Popular />} />
       <Route path="/my-locations" element={<MyLocations />} />
+      <Route path="/catches" element={<MyCatches />} />
       <Route path="/authors/:id" element={<AuthorProfile />} />
       <Route path="/profile" element={<Profile />} />
     </Route>

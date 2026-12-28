@@ -123,8 +123,49 @@ Događaj `author_request_created` stiže kad ribolovac pošalje zahtev za autora
 | POST | `/locations/<id>/catches` | zabeleži ulov (JSON: `species`, `weight_kg`, `length_cm`, `caught_on`), pratioci lokacije dobijaju `new_catch` |
 | GET | `/locations/<id>/catches` | lista ulova sa lokacije (`?page=&per_page=`) |
 | GET | `/locations/<id>/catches/record` | rekordni ulov (najteža riba), `{"record": null}` ako ulova nema |
-| GET | `/catches/mine` | moji zapisi |
+| GET | `/catches/mine` | moji zapisi (sa `location_name`) |
 | GET / PATCH / DELETE | `/catches/<id>` | pregled, izmena, brisanje (samo vlasnik) |
 | POST | `/catches/<id>/image` | slika ulova (polje `image`, opciono) |
 
 Test: `python -B -m tests.test_catches`
+
+
+## Prognoza za ribolov (Osoba 3)
+
+`GET /locations/<id>/forecast` (JWT) vraća prognozu za 5 dana sa Open-Meteo API-ja
+(bez ključa) i ocenom povoljnosti 0-100 za svaki dan. Odgovor ima `available`,
+`stale`, `notice`, `fetched_at`, `current`, `days[]` i `circuit`. Ako API ne radi,
+a nema keša, odgovor je `503` sa `{"available": false, "error": "..."}`.
+
+Worker za ocenu (poseban terminal): `python -m workers.score_worker`.
+Ako nije pokrenut, Engine ocenu izračuna sam, pa prognoza radi i bez njega.
+
+Test (bez interneta, spoljni API je lažiran): `python -B -m tests.test_weather`.
+Provera sa pravim API-jem: `python -m weather.client 44.82 20.46`.
+
+### Pouzdanost i keš
+
+| Šta | Vrednost |
+|---|---|
+| Timeout poziva API-ja | 5 s |
+| Circuit breaker | 3 uzastopne greške otvaraju kolo na 30 s, zatim jedan probni poziv; stanje je u Redis-u (`cb:open-meteo`) |
+| Greške 4xx | ne otvaraju kolo (greška je u našem zahtevu, ne u API-ju) |
+| Keš prognoze | Redis `weather:<lat>:<lon>` (koordinate na 2 decimale), svež 30 min, čuva se 24 h |
+| API ne radi | vraća se poslednji keš uz `stale: true` i napomenu "možda nije aktuelno"; ako ga nema, 503 |
+
+### Formula povoljnosti (za odbranu)
+
+Ocena dana = zbir (težina × podocena), svaka podocena je 0-100.
+
+| Parametar | Težina | Podocena |
+|---|---|---|
+| Vetar (max brzina) | 0.30 | 100 do 10 km/h, 0 od 40 km/h, linearno između |
+| Pritisak (sveden na nivo mora) | 0.25 | 0.6 × nivo + 0.4 × stabilnost. Nivo: 100 u opsegu 1010-1025 hPa, -4 po hPa van njega. Stabilnost: 100 ako je promena za 24 h najviše 3 hPa, -8 po hPa preko toga |
+| Padavine | 0.25 | 100 - 12 × mm - 0.3 × verovatnoća (%), najmanje 0 |
+| Temperatura (prosek max i min) | 0.20 | 100 u opsegu 12-24 °C, -6 po stepenu van opsega |
+
+Kategorije: 0-39 nepovoljni, 40-69 umereni, 70-100 povoljni. Uz ocenu ide kratka
+preporuka, a za dan koji nije povoljan navodi se i glavni problem (parametar sa
+najlošijom podocenom, ako je ispod 50). Vetar ima najveću težinu jer najviše odlučuje
+da li se uopšte može pecati; temperatura vazduha najmanju jer riba reaguje na
+temperaturu vode, koja se sporije menja. Formula je u `weather/scoring.py`.
