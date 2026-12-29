@@ -1,0 +1,14 @@
+name: drs-lan-client
+services:
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://${DRS_API_IP:-127.0.0.1}:15000
+    ports:
+      - "${DRS_BIND_IP:-127.0.0.1}:15173:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/login"]
+      interval: 5s
+      timeout: 3s
+      retries: 10

@@ -1,0 +1,84 @@
+name: drs-lan-engine
+x-python-service: &python-service
+  build: .
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://drs_user:${POSTGRES_PASSWORD:?Podesi POSTGRES_PASSWORD}@${DRS_DB_HOST:-postgres}:${DRS_DB_PORT:-5432}/drs_tim10
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Podesi JWT_SECRET_KEY}
+  REPORTS_DIR: /app/reports
+
+x-worker: &worker
+  <<: *python-service
+  depends_on:
+    engine:
+      condition: service_healthy
+  restart: on-failure:3
+
+services:
+  redis:
+    image: redis:7.4.12-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  engine:
+    <<: *python-service
+    environment:
+      <<: *app-env
+      CLIENT_URL: http://${DRS_CLIENT_IP:-127.0.0.1}:15173
+      DRS_CLIENT_IP: ${DRS_CLIENT_IP:-}
+      UPLOAD_DIR: /app/uploads
+    # Baza može biti na drugom računaru. Sačekaj autentifikovanu vezu pre migracija.
+    command:
+      - sh
+      - -ec
+      - |
+        python wait_for_db.py
+        python -m flask --app app db upgrade
+        exec gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 32 app:app
+    ports:
+      - "${DRS_BIND_IP:-127.0.0.1}:15000:5000"
+    volumes:
+      - reports_data:/app/reports
+      - ./uploads:/app/uploads:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client as h; c=h.HTTPConnection('127.0.0.1',5000,timeout=3); c.request('OPTIONS','/auth/login'); assert c.getresponse().status == 200"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 65s
+
+  email-worker:
+    <<: *worker
+    command: ["python", "-m", "workers.email_worker"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-2525}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      SMTP_MIN_INTERVAL: ${SMTP_MIN_INTERVAL:-11}
+      MAIL_FROM: ${MAIL_FROM:-noreply@ribolov.local}
+
+  pdf-worker:
+    <<: *worker
+    command: ["python", "-m", "workers.pdf_worker"]
+    environment: *app-env
+    volumes:
+      - reports_data:/app/reports
+
+  score-worker:
+    <<: *worker
+    command: ["python", "-m", "workers.score_worker"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+
+volumes:
+  reports_data:

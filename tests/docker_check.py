@@ -1,4 +1,4 @@
-"""Provera pokrenutog lokalnog Compose profila full, iz Engine kontejnera."""
+"""Provera pokrenutog Compose okruženja (full ili LAN), iz Engine kontejnera."""
 import json
 import os
 import time
@@ -48,7 +48,8 @@ def check_pdf(client):
 
 
 def main():
-    with urlopen("http://frontend/login", timeout=5) as response:
+    frontend = os.environ["CLIENT_URL"] if os.getenv("DRS_CLIENT_IP") else "http://frontend"
+    with urlopen(frontend.rstrip("/") + "/login", timeout=5) as response:
         if b'id="root"' not in response.read():
             raise RuntimeError("Nije učitana React stranica.")
     origin = os.environ["CLIENT_URL"]

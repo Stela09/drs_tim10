@@ -1,0 +1,20 @@
+name: drs-lan-db
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_DB: drs_tim10
+      POSTGRES_USER: drs_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Podesi POSTGRES_PASSWORD}
+    ports:
+      - "${DRS_BIND_IP:-127.0.0.1}:15433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drs_user -d drs_tim10"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres_data:

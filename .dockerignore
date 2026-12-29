@@ -4,6 +4,7 @@
 !extensions.py
 !models.py
 !seed.py
+!wait_for_db.py
 !auth/
 !auth/**/*.py
 !catches/

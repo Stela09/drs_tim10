@@ -2,6 +2,26 @@
 
 Platforma za razmenu ribolovnih lokacija i ulova.
 
+## Tri računara i lokalna proba
+
+Za fizičku raspodelu prati [uputstvo za tri računara](lan/README.md).
+Lokalna proba spaja ista tri Compose fajla u zaseban projekat `drs-proba`.
+Koristi postojeći korenski `.env` sa popunjenim POSTGRES_PASSWORD i JWT_SECRET_KEY.
+Parametre DRS_* za mrežu drži isključivo u lan/.env. Proba koristi svoje
+volumene i portove 15173, 15000 i 15433. Može da radi uporedo sa profilom full.
+
+Iz PowerShell-a u korenu projekta pokreni:
+
+```powershell
+.\proba.ps1
+.\proba.ps1 seed
+```
+
+Sačuvaj lozinke sa prvog pokretanja i otvori [probnu prijavu](http://127.0.0.1:15173/login).
+Komanda `.\proba.ps1 logs` prikazuje logove, a `.\proba.ps1 stop` zaustavlja
+samo probu i zadržava podatke. Lokalna proba ne proverava komunikaciju između
+fizičkih računara ni pravila firewall-a.
+
 ## Cela aplikacija u Docker-u na jednom računaru
 
 Pokreni Docker Desktop sa Linux kontejnerima. Iz korena projekta koristi PowerShell.
