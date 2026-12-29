@@ -2,6 +2,74 @@
 
 Platforma za razmenu ribolovnih lokacija i ulova.
 
+## Tri računara i lokalna proba
+
+Za fizičku raspodelu prati [uputstvo za tri računara](lan/README.md).
+Lokalna proba spaja ista tri Compose fajla u zaseban projekat `drs-proba`.
+Koristi postojeći korenski `.env` sa popunjenim POSTGRES_PASSWORD i JWT_SECRET_KEY.
+Parametre DRS_* za mrežu drži isključivo u lan/.env. Proba koristi svoje
+volumene i portove 15173, 15000 i 15433. Može da radi uporedo sa profilom full.
+
+Iz PowerShell-a u korenu projekta pokreni:
+
+```powershell
+.\proba.ps1
+.\proba.ps1 seed
+```
+
+Sačuvaj lozinke sa prvog pokretanja i otvori [probnu prijavu](http://127.0.0.1:15173/login).
+Komanda `.\proba.ps1 logs` prikazuje logove, a `.\proba.ps1 stop` zaustavlja
+samo probu i zadržava podatke. Lokalna proba ne proverava komunikaciju između
+fizičkih računara ni pravila firewall-a.
+
+## Cela aplikacija u Docker-u na jednom računaru
+
+Pokreni Docker Desktop sa Linux kontejnerima. Iz korena projekta koristi PowerShell.
+Zaustavi ručno pokrenute Flask, Vite i workere pre uključivanja profila `full`.
+
+Ako već koristiš lokalnu bazu, zadrži postojeći `.env` i isti folder projekta.
+Pri prvoj instalaciji kopiraj `.env.example` u `.env`. Postavi različite nasumične
+vrednosti za `JWT_SECRET_KEY` i `POSTGRES_PASSWORD` (npr. po 64 heksadecimalna
+znaka). Lozinka mora da odgovara postojećoj bazi. Za ručno pokretanje upiši je
+i u `DATABASE_URL`. Ne dodaj `.env` u Git.
+
+```powershell
+docker compose --profile full config --quiet
+docker compose --profile full up -d --build --wait
+docker compose --profile full ps
+docker compose --profile full exec engine python -m tests.docker_check
+```
+
+Očekuje se sedam servisa. Engine sačeka PostgreSQL i Redis i izvrši migracije.
+Frontend i tri workera čekaju Engine. Provera čita React stranicu, proverava
+CORS, bazu i Redis, traži ocenu prognoze i probni PDF. Za slanje pošte
+podesi SMTP u `.env` i proveri prijem na pravoj adresi posebno. Ako nemaš
+SMTP nalog, ostavi `SMTP_HOST=` prazno za lokalni ispis umesto slanja.
+Worker obrađuje i ranije poruke koje su ostale u Redis redu.
+
+Po potrebi dodaj test naloge i lokacije pre prijave. Sačuvaj generisane
+lozinke privatno jer se prikazuju samo pri kreiranju naloga.
+
+```powershell
+docker compose --profile full exec engine python seed.py
+```
+
+Otvori [prijavu](http://localhost:5173/login). Ostaviti `CLIENT_URL=http://localhost:5173`.
+Pregledač koristi `http://127.0.0.1:5000` za API i Socket.IO. Ako se menja
+`VITE_API_URL`, postavi ga u korenskom `.env` i ponovi build. Unutar Docker
+mreže aplikacija koristi `postgres:5432` i `redis:6379`. PDF fajlovi su u
+volumenu `reports_data`, nove slike u bazi, a stare slike u lokalnom folderu
+`uploads` koji Engine može samo da čita.
+
+Pregled logova i zaustavljanje bez brisanja volumena:
+
+```powershell
+docker compose --profile full logs --tail 40
+docker compose --profile full stop
+```
+
+Bez profila, `docker compose up -d` pokreće samo bazu i Redis za ručni rad opisan ispod.
+
 ## Engine: autentifikacija, admin, imejl i izveštaji
 
 ### Pokretanje
@@ -136,6 +204,26 @@ Test: `python -B -m tests.test_catches`
 (bez ključa) i ocenom povoljnosti 0-100 za svaki dan. Odgovor ima `available`,
 `stale`, `notice`, `fetched_at`, `current`, `days[]` i `circuit`. Ako API ne radi,
 a nema keša, odgovor je `503` sa `{"available": false, "error": "..."}`.
+
+### Paralelna obrada prognoze
+
+Score worker preuzima zadatak iz Redis reda i koristi Python `multiprocessing`.
+Pri pokretanju formira grupu od dva procesa metodom `spawn`. Svaki poziv
+`score_day` obrađuje jedan dan. Rezultati ostaju u redosledu poslatih dana.
+Samo glavni proces workera čita i upisuje Redis poruke. Kratke zadatke može
+obraditi i jedan od dva procesa. Broj kontejnera ostaje sedam.
+
+Provera nakon ponovne izgradnje profila `full`:
+
+```powershell
+docker compose --profile full exec score-worker python -m unittest -v tests.test_score_pool
+docker compose --profile full exec engine python -m tests.docker_check
+docker compose --profile full logs --tail 20 score-worker
+```
+
+U logu potraži `multiprocessing`. PID procesa koji računa ocenu razlikuje se
+od PID-a glavnog workera. Test proverava i podudaranje sa sekvencijalnim
+računanjem, uključujući redosled dana.
 
 Worker za ocenu (poseban terminal): `python -m workers.score_worker`.
 Ako nije pokrenut, Engine ocenu izračuna sam, pa prognoza radi i bez njega.
