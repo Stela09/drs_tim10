@@ -16,12 +16,13 @@ def check_score(client):
     key = uuid.uuid4().hex
     day = dict(temp_avg_c=18, wind_max_kmh=5, pressure_hpa=1015,
                pressure_trend_hpa=0, precip_mm=0, precip_probability=0)
-    job = dict(id=key, created_at=time.time(), days=[day])
+    days = [day, dict(day, wind_max_kmh=40), dict(day, temp_avg_c=29)]
+    job = dict(id=key, created_at=time.time(), days=days)
     client.rpush(score_queue.QUEUE_KEY, json.dumps(job))
     reply = client.blpop(score_queue.reply_key(key), timeout=10)
-    if not reply or json.loads(reply[1])[0]["score"] != 100:
+    if not reply or [item["score"] for item in json.loads(reply[1])] != [100, 70, 94]:
         raise RuntimeError("Score worker nije vratio očekivanu ocenu.")
-    print("OK - score worker")
+    print("OK - score worker (3 dana, ispravan redosled)")
 
 
 def check_pdf(client):

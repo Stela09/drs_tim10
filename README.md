@@ -185,6 +185,26 @@ Test: `python -B -m tests.test_catches`
 `stale`, `notice`, `fetched_at`, `current`, `days[]` i `circuit`. Ako API ne radi,
 a nema keša, odgovor je `503` sa `{"available": false, "error": "..."}`.
 
+### Paralelna obrada prognoze
+
+Score worker preuzima zadatak iz Redis reda i koristi Python `multiprocessing`.
+Pri pokretanju formira grupu od dva procesa metodom `spawn`. Svaki poziv
+`score_day` obrađuje jedan dan. Rezultati ostaju u redosledu poslatih dana.
+Samo glavni proces workera čita i upisuje Redis poruke. Kratke zadatke može
+obraditi i jedan od dva procesa. Broj kontejnera ostaje sedam.
+
+Provera nakon ponovne izgradnje profila `full`:
+
+```powershell
+docker compose --profile full exec score-worker python -m unittest -v tests.test_score_pool
+docker compose --profile full exec engine python -m tests.docker_check
+docker compose --profile full logs --tail 20 score-worker
+```
+
+U logu potraži `multiprocessing`. PID procesa koji računa ocenu razlikuje se
+od PID-a glavnog workera. Test proverava i podudaranje sa sekvencijalnim
+računanjem, uključujući redosled dana.
+
 Worker za ocenu (poseban terminal): `python -m workers.score_worker`.
 Ako nije pokrenut, Engine ocenu izračuna sam, pa prognoza radi i bez njega.
 

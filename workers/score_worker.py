@@ -17,7 +17,7 @@ import time
 import redis
 from dotenv import load_dotenv
 
-from weather.scoring import score_days
+from workers.score_pool import calculate_days, create_pool
 from workers.score_queue import (
     HEARTBEAT_KEY, HEARTBEAT_TTL_SECONDS, JOB_MAX_AGE_SECONDS, QUEUE_KEY,
     REPLY_TTL_SECONDS, reply_key,
@@ -30,7 +30,7 @@ def beat(client):
     client.set(HEARTBEAT_KEY, "1", ex=HEARTBEAT_TTL_SECONDS)
 
 
-def process_next(client, wait_seconds=5):
+def process_next(client, wait_seconds=5, *, pool=None):
     """Uzima jedan zadatak iz reda. Vraća True ako je obradila zadatak."""
     beat(client)
 
@@ -53,7 +53,14 @@ def process_next(client, wait_seconds=5):
         return True
 
     try:
-        scores = score_days(days)
+        if pool is None:
+            # Pojedinačni poziv iz testa, izvan glavne petlje.
+            with create_pool() as temporary_pool:
+                scores, pids = calculate_days(temporary_pool, days)
+        else:
+            scores, pids = calculate_days(pool, days)
+        log.info("multiprocessing: worker PID=%s, računanje PID=%s, broj dana=%s",
+                 os.getpid(), pids, len(scores))
     except (KeyError, TypeError, ValueError):
         log.exception("Ocena za zadatak %s nije izračunata.", job_id)
         return True  # Engine će posle isteka čekanja izračunati ocenu sam
@@ -78,12 +85,14 @@ def run():
     log.info("Score worker pokrenut, čekam zadatke...")
 
     try:
-        while True:
-            try:
-                process_next(client)
-            except redis.exceptions.RedisError:
-                log.exception("Redis nije dostupan, pokušavam ponovo za 3s.")
-                time.sleep(3)
+        # Isti procesi obrađuju sve naredne zahteve.
+        with create_pool() as pool:
+            while True:
+                try:
+                    process_next(client, pool=pool)
+                except redis.exceptions.RedisError:
+                    log.exception("Redis nije dostupan, pokušavam ponovo za 3s.")
+                    time.sleep(3)
     except KeyboardInterrupt:
         log.info("Worker zaustavljen.")
 
