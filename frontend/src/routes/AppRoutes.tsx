@@ -13,6 +13,7 @@ import AuthorProfile from "../pages/authors/AuthorProfile"
 import MyCatches from "../pages/catches/MyCatches"
 import Requests from "../pages/admin/Requests"
 import Users from "../pages/admin/Users"
+import Reports from "../pages/admin/Reports"
 
 export default function AppRoutes() {
   const { user } = useAuth()
@@ -36,6 +37,7 @@ export default function AppRoutes() {
     <Route element={<ProtectedRoute roles={["admin"]} />}>
       <Route path="/admin" element={<Requests />} />
       <Route path="/admin/users" element={<Users />} />
+      <Route path="/admin/reports" element={<Reports />} />
     </Route>
     <Route path="*" element={<Navigate to={user ? home : "/login"} replace />} />
   </Routes>
