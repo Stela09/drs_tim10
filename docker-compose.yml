@@ -1,3 +1,20 @@
+x-python-service: &python-service
+  profiles: [full]
+  build: .
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://drs_user:${POSTGRES_PASSWORD}@postgres:5432/drs_tim10
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
+  REPORTS_DIR: /app/reports
+
+x-worker: &worker
+  <<: *python-service
+  depends_on:
+    engine:
+      condition: service_healthy
+  restart: on-failure:3
+
 services:
   postgres:
     image: postgres:17.12-alpine
@@ -27,5 +44,72 @@ services:
       timeout: 3s
       retries: 10
 
+  engine:
+    <<: *python-service
+    environment:
+      <<: *app-env
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - reports_data:/app/reports
+      - ./uploads:/app/uploads:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client as h; c=h.HTTPConnection('127.0.0.1',5000,timeout=3); c.request('OPTIONS','/auth/login'); assert c.getresponse().status == 200"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  frontend:
+    profiles: [full]
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://127.0.0.1:5000}
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      engine:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/login"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+
+  email-worker:
+    <<: *worker
+    command: ["python", "-m", "workers.email_worker"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-2525}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      SMTP_MIN_INTERVAL: ${SMTP_MIN_INTERVAL:-11}
+      MAIL_FROM: ${MAIL_FROM:-noreply@ribolov.local}
+
+  pdf-worker:
+    <<: *worker
+    command: ["python", "-m", "workers.pdf_worker"]
+    environment: *app-env
+    volumes:
+      - reports_data:/app/reports
+
+  score-worker:
+    <<: *worker
+    command: ["python", "-m", "workers.score_worker"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+
 volumes:
   postgres_data:
+  reports_data:

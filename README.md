@@ -2,6 +2,54 @@
 
 Platforma za razmenu ribolovnih lokacija i ulova.
 
+## Cela aplikacija u Docker-u na jednom računaru
+
+Pokreni Docker Desktop sa Linux kontejnerima. Iz korena projekta koristi PowerShell.
+Zaustavi ručno pokrenute Flask, Vite i workere pre uključivanja profila `full`.
+
+Ako već koristiš lokalnu bazu, zadrži postojeći `.env` i isti folder projekta.
+Pri prvoj instalaciji kopiraj `.env.example` u `.env`. Postavi različite nasumične
+vrednosti za `JWT_SECRET_KEY` i `POSTGRES_PASSWORD` (npr. po 64 heksadecimalna
+znaka). Lozinka mora da odgovara postojećoj bazi. Za ručno pokretanje upiši je
+i u `DATABASE_URL`. Ne dodaj `.env` u Git.
+
+```powershell
+docker compose --profile full config --quiet
+docker compose --profile full up -d --build --wait
+docker compose --profile full ps
+docker compose --profile full exec engine python -m tests.docker_check
+```
+
+Očekuje se sedam servisa. Engine sačeka PostgreSQL i Redis i izvrši migracije.
+Frontend i tri workera čekaju Engine. Provera čita React stranicu, proverava
+CORS, bazu i Redis, traži ocenu prognoze i probni PDF. Za slanje pošte
+podesi SMTP u `.env` i proveri prijem na pravoj adresi posebno. Ako nemaš
+SMTP nalog, ostavi `SMTP_HOST=` prazno za lokalni ispis umesto slanja.
+Worker obrađuje i ranije poruke koje su ostale u Redis redu.
+
+Po potrebi dodaj test naloge i lokacije pre prijave. Sačuvaj generisane
+lozinke privatno jer se prikazuju samo pri kreiranju naloga.
+
+```powershell
+docker compose --profile full exec engine python seed.py
+```
+
+Otvori [prijavu](http://localhost:5173/login). Ostaviti `CLIENT_URL=http://localhost:5173`.
+Pregledač koristi `http://127.0.0.1:5000` za API i Socket.IO. Ako se menja
+`VITE_API_URL`, postavi ga u korenskom `.env` i ponovi build. Unutar Docker
+mreže aplikacija koristi `postgres:5432` i `redis:6379`. PDF fajlovi su u
+volumenu `reports_data`, nove slike u bazi, a stare slike u lokalnom folderu
+`uploads` koji Engine može samo da čita.
+
+Pregled logova i zaustavljanje bez brisanja volumena:
+
+```powershell
+docker compose --profile full logs --tail 40
+docker compose --profile full stop
+```
+
+Bez profila, `docker compose up -d` pokreće samo bazu i Redis za ručni rad opisan ispod.
+
 ## Engine: autentifikacija, admin, imejl i izveštaji
 
 ### Pokretanje
