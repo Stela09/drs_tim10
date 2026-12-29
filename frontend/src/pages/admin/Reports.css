@@ -1,0 +1,20 @@
+.reports-heading, .reports-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.reports-heading { justify-content: space-between; margin-bottom: 24px }
+.reports-heading h1, .reports-stats article { margin: 0 }
+.reports button { margin: 0 }
+.reports-secondary { background: #dcefe8; color: #124b44 }
+.reports-stats { margin-bottom: 16px }
+.reports-stats h2 { font-size: 17px; margin: 0 }
+.reports-stats strong { display: block; font: bold 48px Georgia, serif; margin: 6px 0 }
+.reports-stats article div, .reports-pdf p:not([role]) { color: #46635e }
+.reports-pdf h2 { margin-top: 0 }
+.reports-pdf p { margin: 8px 0 16px }
+.reports-pdf [role=status] { font-weight: 600; color: #08695d }
+.reports-actions { margin-top: 20px }
+.reports button:focus-visible { outline: 3px solid #125952; outline-offset: 3px }
+@media (max-width: 520px) { .reports-actions button { width: 100% } }

@@ -25,6 +25,7 @@ export default function Navbar() {
         {user.role === "admin" && <>
           <NavLink to="/admin" end>Zahtevi</NavLink>
           <NavLink to="/admin/users">Korisnici</NavLink>
+          <NavLink to="/admin/reports">Izveštaji</NavLink>
         </>}
         <NavLink to="/profile">Profil · {user.first_name}</NavLink>
         <button onClick={logout}>Odjava</button>

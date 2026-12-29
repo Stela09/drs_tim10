@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import IntegrityError
 
 from auth.decorators import admin_required
+from locations.cache import invalidate_location_caches
 from models import User, db
 
 
@@ -94,4 +95,6 @@ def delete_user(user_id):
             "error": "Nalog ne može da se obriše jer ima povezane podatke."
         }), 409
 
+    # Kaskadno brisanje lokacija, ocena i omiljenih utiče na obe rang-liste.
+    invalidate_location_caches()
     return jsonify({"message": "Nalog je obrisan."}), 200
