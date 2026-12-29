@@ -130,7 +130,7 @@ Bez profila, `docker compose up -d` pokreće samo bazu i Redis za ručni rad opi
    .\.venv\Scripts\python.exe seed.py
    ```
 
-   Skripta automatski kreira tri test naloga:
+   Glavni demo nalozi za prijavu su sledeći.
 
    | Imejl | Uloga |
    |---|---|
@@ -138,7 +138,26 @@ Bez profila, `docker compose up -d` pokreće samo bazu i Redis za ručni rad opi
    | autor@example.invalid | Autor |
    | ribolovac@example.invalid | Ribolovac |
 
-   Pored korisničkih naloga, skripta kreira i tri ribolovne lokacije.
+   Na praznoj bazi nastaje ukupno 17 naloga (1 administrator, 6 autora
+   i 10 ribolovaca). Dodatne adrese su autor2 do autor6 i ribolovac2 do
+   ribolovac10 na domenu example.invalid. Na 15 lokacija raspoređeno je
+   60 ocena, 36 dodavanja u omiljene, 15 komentara i 30 ulova (8 šarana).
+   Podaci su izmišljeni. Seed ne šalje mejlove ni Socket.IO događaje.
+
+   Za nadogradnju postojećeg KT1 skupa pokreni istu komandu. Postojećim
+   nalozima ostaju lozinke. Lokacije se prepoznaju po autoru i nazivu,
+   komentari po korisniku, lokaciji i naslovu, a ulovi po korisniku,
+   lokaciji, vrsti i datumu. Ako promeniš neko od ovih polja ili obrišeš
+   primer, seed može ponovo napraviti izvorni zapis.
+
+   Provera odmah nakon unosa u probnoj Docker bazi:
+
+   ```powershell
+   docker compose -p drs-proba -f compose.engine.yml exec engine python -m unittest -v tests.test_seed
+   ```
+
+   Za profil full koristi `docker compose --profile full exec engine python -m unittest -v tests.test_seed`.
+   Test proverava sadržaj i ponavlja upis u transakciji koju na kraju poništava.
 
    Lozinke se automatski generišu i prikazuju u terminalu samo
    prilikom kreiranja naloga, pa ih je potrebno sačuvati.
