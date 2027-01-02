@@ -199,7 +199,10 @@ Bez profila, `docker compose up -d` pokreće samo bazu i Redis za ručni rad opi
 
 ### Imejl
 
-Imejl se šalje iz posebnog procesa (`python -m workers.email_worker`), pa HTTP zahtev ne čeka slanje. Flask samo ubaci poruku u Redis red (`workers.email_queue.send_email_async`), a worker je šalje preko SMTP-a. SMTP podaci su u `.env` (Gmail sa lozinkom za aplikaciju, ili Mailtrap za razvoj).
+Imejl se šalje iz posebnog procesa (`python -m workers.email_worker`), pa HTTP zahtev ne čeka slanje. Flask samo ubaci poruku u Redis red (`workers.email_queue.send_email_async`), a worker je šalje preko SMTP-a. SMTP podaci su u `.env`. Na odbrani se koristi pravi SMTP (Gmail sa lozinkom za aplikaciju:
+`SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_MIN_INTERVAL=0`), jer poruke moraju stvarno
+da stignu na adresu korisnika. Mailtrap je samo za razvoj, jer ne isporučuje poruke stvarnim
+adresama. Ako je `SMTP_HOST` prazan, worker samo ispisuje poruke u terminalu.
 
 ### Admin nalog
 
