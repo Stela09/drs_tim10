@@ -71,7 +71,7 @@ def build_pdf(data, output_path):
     summary = Table(
         [
             ["Ukupan broj zabeleženih ulova", str(data["total_catches"])],
-            ["Najčešće ulovljena vrsta ribe", f"{fish['species']} ({fish['count']} ulova)"],
+            ["Najčešće ulovljena vrsta ribe", f"{fish['species']} ({fish['count']} {'ulov' if fish['count'] == 1 else 'ulova'})"],
         ],
         colWidths=[8.5 * cm, 8.5 * cm],
     )

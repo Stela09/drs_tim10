@@ -173,7 +173,29 @@ Bez profila, `docker compose up -d` pokreće samo bazu i Redis za ručni rad opi
 - Lozinke se čuvaju hešovane.
 - Uloge su `fisherman`, `author` i `admin`. Ribolovac šalje zahtev za ulogu autora, a admin ga odobrava ili odbija (razlog je obavezan pri odbijanju). Admin zahteve vidi u realnom vremenu preko Socket.IO (namespace `/admin`).
 - Admin ne može da obriše admin nalog.
+- Brisanje naloga (admin, stranica Korisnici): briše se korisnik i sve što je vezano za
+  njega, kaskadno u bazi. To znači njegove lokacije (sa ocenama, omiljenima, praćenjima,
+  komentarima i tuđim ulovima na tim lokacijama), njegovi sopstveni ulovi, ocene i
+  komentari na tuđim lokacijama i njegovi zahtevi za ulogu autora. U zahtevima koje je on
+  odlučivao (ako je bio admin) samo se briše podatak ko je odlučio. Posle brisanja se
+  osvežava keš popularnih lokacija i top autora. Sistem ostaje konzistentan, bez
+  "visećih" zapisa, a admin nalog ne može da se obriše.
 
+#### Obrazloženje odluka
+
+- **JWT traje 1 sat.** Dovoljno dugo da se korisnik ne prijavljuje stalno tokom rada, a
+  dovoljno kratko da ukraden token ima ograničen rok. Token se ne može produžiti, već se
+  korisnik ponovo prijavljuje.
+- **Crna lista tokena (`jwt:revoked:<jti>`) ima TTL jednak preostalom vremenu tokena.** Kad
+  token ionako istekne, ključ sam nestaje, pa Redis ne raste i nema potrebe za čišćenjem.
+- **Blokada prijave traje 15 minuta (brojač i blokada).** Tri pokušaja sprečavaju
+  pogađanje lozinke, a 15 minuta je dovoljno da napad uspori, bez trajnog zaključavanja
+  pravog korisnika. Broje se i nepostojeći imejlovi, da se ne bi moglo proveriti koji
+  nalozi postoje.
+- **Jedan zahtev za autora na čekanju.** Korisnik ne može da pošalje novi dok prethodni
+  nije obrađen. Posle odbijanja može da pošalje novi.
+- **Imejl se šalje iz posebnog procesa.** HTTP zahtev ne čeka SMTP. Neuspelo slanje se
+  ponavlja do tri puta, pa poruka ide u listu neuspelih.
 
 ### Imejl
 
@@ -181,11 +203,8 @@ Imejl se šalje iz posebnog procesa (`python -m workers.email_worker`), pa HTTP 
 
 ### Admin nalog
 
-Admin se ne može registrovati. Registruj običan nalog, pa ga promoveši:
-
-```
-docker exec -it drs_tim10_postgres psql -U drs_user -d drs_tim10 -c "UPDATE users SET role='admin' WHERE email='admin@test.com';"
-```
+Admin se ne može registrovati. Seed skripta (`seed.py`) pravi nalog
+`admin@example.invalid`, a lozinka se ispisuje samo pri kreiranju.
 
 ### Testovi (iz korena projekta, uz pokrenut docker compose)
 
